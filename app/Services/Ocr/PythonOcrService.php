@@ -85,10 +85,11 @@ class PythonOcrService
             throw new \RuntimeException("Python OCR binary is not executable: {$binary}");
         }
 
+        $home = $this->ensureEngineHome();
         $configPath = $this->writeConfigFile($config);
 
         try {
-            $result = Process::timeout($timeout)->run([
+            $result = Process::env(['HOME' => $home])->timeout($timeout)->run([
                 $binary,
                 $script,
                 $documentPath,
@@ -121,6 +122,32 @@ class PythonOcrService
         }
 
         return $decoded;
+    }
+
+    /**
+     * The HOME the Python engine runs with.
+     *
+     * PaddleOCR 2.x stores (and on first use downloads) its models under
+     * os.path.expanduser("~/.paddleocr") and offers no other override. The
+     * web server user's real home is usually not writable by it (Apache's
+     * is /usr/share/httpd), which failed every document with "Permission
+     * denied: '/usr/share/httpd/.paddleocr'". A home inside storage/ is
+     * writable by whoever runs the app, and the models downloaded into it
+     * are reused by every later document.
+     */
+    private function ensureEngineHome(): string
+    {
+        $home = (string) config('laravel-ocr.python.home', storage_path('app/private/python-ocr-home'));
+
+        if (! is_dir($home) && ! @mkdir($home, 0775, true) && ! is_dir($home)) {
+            throw new \RuntimeException("Unable to create the Python OCR home directory: {$home}");
+        }
+
+        if (! is_writable($home)) {
+            throw new \RuntimeException("The Python OCR home directory is not writable: {$home}");
+        }
+
+        return $home;
     }
 
     private function writeConfigFile(array $config): string

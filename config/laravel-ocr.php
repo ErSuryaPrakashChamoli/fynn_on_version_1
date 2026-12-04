@@ -27,11 +27,17 @@ return [
     | dedicated virtualenv created for python/ocr/requirements.txt, not
     | the system python3 (see python/ocr/requirements.txt for why).
     |
+    | "home" is the HOME the engine runs with. PaddleOCR keeps its models
+    | in ~/.paddleocr (downloaded on first use), and the web server user's
+    | real home (e.g. /usr/share/httpd for Apache) is not writable by it,
+    | so the engine gets a home inside storage/ instead.
+    |
     */
     'python' => [
         'binary' => env('PYTHON_OCR_BINARY', '/usr/bin/python3'),
         'script' => env('PYTHON_OCR_SCRIPT', base_path('python/ocr/ocr_engine.py')),
         'timeout' => (int) env('PYTHON_OCR_TIMEOUT', 1800),
+        'home' => env('PYTHON_OCR_HOME', storage_path('app/private/python-ocr-home')),
     ],
 
     /*

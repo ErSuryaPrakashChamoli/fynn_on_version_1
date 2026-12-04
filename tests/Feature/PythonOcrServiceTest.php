@@ -146,4 +146,58 @@ class PythonOcrServiceTest extends TestCase
             return str_contains(implode(' ', $process->command), 'ocr_engine.py');
         });
     }
+
+    /**
+     * PaddleOCR downloads its models into ~/.paddleocr. Under Apache, ~ is
+     * /usr/share/httpd, which the web server cannot write, so every
+     * document failed with "Permission denied: '/usr/share/httpd/.paddleocr'".
+     */
+    public function test_engine_runs_with_a_writable_home_inside_storage(): void
+    {
+        $home = storage_path('framework/testing/python-ocr-home-'.uniqid());
+        config(['laravel-ocr.python.home' => $home]);
+
+        Process::fake([
+            '*' => Process::result(output: json_encode(['success' => true, 'text' => ''])),
+        ]);
+
+        try {
+            (new PythonOcrService)->extractText($this->makeTempDocument());
+
+            $this->assertDirectoryExists($home);
+            $this->assertDirectoryIsWritable($home);
+
+            Process::assertRan(fn (PendingProcess $process): bool => ($process->environment['HOME'] ?? null) === $home);
+        } finally {
+            @rmdir($home);
+        }
+    }
+
+    public function test_engine_home_defaults_to_private_storage(): void
+    {
+        $this->assertSame(
+            storage_path('app/private/python-ocr-home'),
+            config('laravel-ocr.python.home'),
+        );
+    }
+
+    public function test_an_unusable_engine_home_fails_before_running_python(): void
+    {
+        $notADirectory = storage_path('framework/testing/python-ocr-home-file-'.uniqid());
+        file_put_contents($notADirectory, 'a file where the home directory should be');
+        config(['laravel-ocr.python.home' => $notADirectory]);
+
+        Process::fake();
+
+        try {
+            (new PythonOcrService)->extractText($this->makeTempDocument());
+            $this->fail('Expected the OCR home check to throw.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Python OCR home directory', $e->getMessage());
+        } finally {
+            @unlink($notADirectory);
+        }
+
+        Process::assertNothingRan();
+    }
 }
