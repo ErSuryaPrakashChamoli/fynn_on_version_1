@@ -204,6 +204,14 @@ class AdminPanelProvider extends PanelProvider
             ->spaUrlExceptions([
                 '*/'.$panel->getPath().'/profile',
             ])
+            // A 419 means this tab's CSRF token died with its session: the
+            // idle timeout or a logout signed the browser out from another
+            // tab, or the session expired. Filament's generic "Error while
+            // loading page" toast swallows Livewire's own 419 handling, so
+            // the tab was left on a dead page that failed on every click.
+            // Disabling it here hands 419s back to Livewire, which offers a
+            // refresh that lands on the login page with a fresh token.
+            ->disabledErrorNotification(419)
             ->login(Login::class)
             ->profile(MyProfile::class, isSimple: false)
             ->brandLogo(asset('images/fynnedge_image_aug.png'))
