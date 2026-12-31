@@ -20,16 +20,20 @@ use App\Support\Demo\DemoDatabase;
 use Filament\Actions\Imports\Jobs\ImportCsv;
 use Filament\Actions\Imports\Models\Import;
 use Filament\Facades\Filament;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use RuntimeException;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * /admin and /demo are the same application on two isolated environments.
@@ -456,6 +460,23 @@ class DemoEnvironmentIsolationTest extends PortalBoundaryTestCase
 
         $this->assertNotNull(DemoContext::run(fn () => $demoSession->fresh()->logout_at), 'The demo session was not closed.');
         $this->assertNull($mainSession->fresh()->logout_at, 'The demo scheduled job closed a MAIN session.');
+    }
+
+    public function test_the_scheduled_demo_queue_monitor_passes_its_options_through(): void
+    {
+        $event = collect(app(Schedule::class)->events())
+            ->first(fn (Event $event): bool => str_contains((string) $event->command, 'demo:run')
+                && str_contains((string) $event->command, 'queue:monitor'));
+
+        $this->assertNotNull($event, 'The demo queue monitor is not scheduled.');
+
+        // The line exactly as the scheduler hands it to artisan.
+        $line = 'demo:run'.Str::after($event->command, 'demo:run');
+
+        $output = new BufferedOutput;
+
+        $this->assertSame(0, Artisan::call($line, [], $output));
+        $this->assertStringContainsString('[demo] default', $output->fetch());
     }
 
     public function test_demo_run_refuses_schema_and_worker_commands(): void

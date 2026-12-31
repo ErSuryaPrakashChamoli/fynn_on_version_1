@@ -106,7 +106,7 @@ Schedule::command('sessions:close-idle')
  * DEMO_SCHEDULE_ENABLED=false.
  */
 if (config('demo.panel_enabled') && config('demo.schedule_enabled')) {
-    Schedule::command('demo:run queue:monitor demo:default --max=20')
+    Schedule::command('demo:run -- queue:monitor demo:default --max=20')
         ->everyFiveMinutes();
 
     Schedule::command('demo:run ocr:check-stuck')
