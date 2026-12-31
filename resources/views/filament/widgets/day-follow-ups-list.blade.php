@@ -56,6 +56,12 @@
                     <dt>Owner</dt>
                     <dd class="font-medium text-gray-700 dark:text-gray-300">{{ $followUp->employee?->emp_name ?? '-' }}</dd>
                 </div>
+                @if ($followUp->status_reason)
+                    <div class="flex items-center justify-between gap-2">
+                        <dt>Status reason</dt>
+                        <dd class="text-right font-medium text-gray-700 dark:text-gray-300">{{ $followUp->status_reason }}</dd>
+                    </div>
+                @endif
                 @if ($followUp->monitor_outcome instanceof \App\Enums\FollowUpOutcome)
                     <div class="flex items-center justify-between gap-2">
                         <dt>Outcome</dt>

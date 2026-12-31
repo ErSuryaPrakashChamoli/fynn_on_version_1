@@ -21,6 +21,7 @@ use App\Services\Journey\CustomerJourneyAccessService;
 use App\Services\MonthlyTargetGate;
 use App\Support\Demo\DemoContext;
 use App\Support\FollowUpCalendarCache;
+use App\Support\LeadStatusCatalog;
 use App\Support\ReportingSnapshot;
 use Closure;
 use Filament\Forms\Components\Field;
@@ -66,6 +67,9 @@ class AppServiceProvider extends ServiceProvider
          * write to those tables in boot() below.
          */
         $this->app->scoped(ReportingSnapshot::class);
+
+        /* The Admin-managed lead statuses, read once per request. */
+        $this->app->scoped(LeadStatusCatalog::class);
 
         /*
          * The credit bureau behind the CIBIL module (config/cibil.php). The

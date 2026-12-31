@@ -2,12 +2,13 @@
 
 namespace App\Filament\Resources\Leads\Schemas;
 
+use App\Filament\Resources\LeadStatuses\Schemas\LeadStatusFields;
 use App\Models\Bank;
 use App\Models\City;
-use App\Models\CustomerAssignment;
 use App\Models\CustomerPanRequest;
 use App\Models\Employee;
 use App\Models\Lead;
+use App\Models\LeadStatus;
 use App\Models\User;
 use App\Rules\PanIsAvailable;
 use App\Services\HierarchyService;
@@ -260,23 +261,9 @@ class LeadForm
                             ->options(['Call' => 'Call', 'WhatsApp' => 'WhatsApp', 'Email' => 'Email', 'Visit' => 'Visit'])
                             ->required(),
 
-                        Select::make('status')
-                            ->options(CustomerAssignment::FOLLOW_UP_STATUSES)
-                            ->default('Pending')
-                            ->required()
-                            ->live()
-                            ->afterStateUpdated(function ($state, $set) {
+                        LeadStatusFields::status(fn (?Lead $record): ?Lead => $record)->default(LeadStatus::DEFAULT),
 
-                                // Clear bank if status is not eligible for other bank
-                                if ($state !== 'Eligible for Other Bank') {
-                                    $set('bank_id', null);
-                                }
-
-                                // Clear next follow-up date for closed statuses
-                                if (in_array($state, CustomerAssignment::CLOSED_FOLLOW_UP_STATUSES)) {
-                                    $set('next_follow_up_date', null);
-                                }
-                            }),
+                        LeadStatusFields::reason(fn (?Lead $record): ?Lead => $record),
 
                         Select::make('bank_id')
                             ->label('Bank Name')
@@ -417,23 +404,14 @@ class LeadForm
                             ->format('Y-m-d H:i')
                             ->displayFormat('d M Y h:i K')
                             ->minDate(today())
-                            ->required(
-                                fn ($get) => ! in_array($get('status'), [
-                                    'Not Interested',
-                                    'Not Eligible',
-                                ])
-                            )
-                            ->visible(
-                                fn ($get) => ! in_array($get('status'), [
-                                    'Not Interested',
-                                    'Not Eligible',
-                                ])
-                            )
+                            ->required(fn (Get $get): bool => LeadStatusFields::expectsNextFollowUp($get('status')))
+                            ->visible(fn (Get $get): bool => LeadStatusFields::expectsNextFollowUp($get('status')))
                             ->placeholder('Select date & time')
                             ->suffixIcon('heroicon-m-calendar')
                             ->helperText('Select date and time for the next follow-up.'),
 
                         Textarea::make('remarks')
+                            ->label('Feedback Remarks')
                             ->rows(4)
                             ->required()
                             ->columnSpanFull(),

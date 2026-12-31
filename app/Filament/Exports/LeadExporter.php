@@ -35,6 +35,7 @@ class LeadExporter extends Exporter
             ExportColumn::make('follow_up_date')->label('Follow-up Date'),
             ExportColumn::make('follow_up_type')->label('Follow-up Type'),
             ExportColumn::make('status')->label('Status'),
+            ExportColumn::make('status_reason')->label('Status Reason'),
             ExportColumn::make('next_follow_up_date')->label('Next Follow-up Date'),
             ExportColumn::make('remarks')->label('Remarks'),
             ExportColumn::make('is_converted')

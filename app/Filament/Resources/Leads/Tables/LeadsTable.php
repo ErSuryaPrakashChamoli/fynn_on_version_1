@@ -8,11 +8,11 @@ use App\Filament\Actions\ListingStatusPicker;
 use App\Filament\Exports\LeadExporter;
 use App\Filament\Imports\LeadImporter;
 use App\Filament\Resources\Customers\CustomerResource;
-use App\Models\CustomerAssignment;
 use App\Models\Employee;
 use App\Models\Lead;
 use App\Support\EmployeeOptions;
 use App\Support\LeadListingPeriod;
+use App\Support\LeadStatusCatalog;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -80,6 +80,22 @@ class LeadsTable
                     ->badge()
                     ->searchable()
                     ->sortable(),
+
+                TextColumn::make('status_reason')
+                    ->label('Status Reason')
+                    ->placeholder('-')
+                    ->wrap()
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(),
+
+                TextColumn::make('remarks')
+                    ->label('Feedback Remarks')
+                    ->placeholder('-')
+                    ->limit(40)
+                    ->tooltip(fn (Lead $record): ?string => $record->remarks)
+                    ->searchable()
+                    ->toggleable(),
 
                 TextColumn::make('salary')
                     ->label('Salary')
@@ -168,7 +184,7 @@ class LeadsTable
                 SelectFilter::make('status')
                     ->label('Status')
                     ->multiple()
-                    ->options(CustomerAssignment::FOLLOW_UP_STATUSES),
+                    ->options(fn (): array => LeadStatusCatalog::current()->all()),
 
                 SelectFilter::make('bank_id')
                     ->label('Bank')

@@ -12,6 +12,7 @@ use App\Support\DueDateInput;
 use App\Support\EmployeeOptions;
 use App\Support\FollowUpCalendarCache;
 use App\Support\FollowUpRecordUrl;
+use App\Support\LeadStatusCatalog;
 use App\Support\SelectedMonth;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -319,6 +320,14 @@ abstract class FollowUpOutcomeListPage extends Page implements HasTable
                         default => 'gray',
                     }),
 
+                TextColumn::make('status_reason')
+                    ->label('Status Reason')
+                    ->placeholder('-')
+                    ->wrap()
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(),
+
                 TextColumn::make('follow_up_count')
                     ->label('Follow-ups')
                     ->badge()
@@ -348,7 +357,7 @@ abstract class FollowUpOutcomeListPage extends Page implements HasTable
                 SelectFilter::make('status')
                     ->label('Status')
                     ->multiple()
-                    ->options(CustomerAssignment::FOLLOW_UP_STATUSES),
+                    ->options(fn (): array => LeadStatusCatalog::current()->all()),
 
                 SelectFilter::make('follow_up_type')
                     ->label('Type')

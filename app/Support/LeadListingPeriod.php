@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\CustomerAssignment;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -26,7 +25,7 @@ class LeadListingPeriod
      */
     public static function statusOptions(): array
     {
-        return CustomerAssignment::FOLLOW_UP_STATUSES + [self::OTHER_STATUSES => 'Other'];
+        return LeadStatusCatalog::current()->all() + [self::OTHER_STATUSES => 'Other'];
     }
 
     /**
@@ -69,7 +68,7 @@ class LeadListingPeriod
             self::ALL_STATUSES => $query,
             self::OTHER_STATUSES => $query->where(fn (Builder $query): Builder => $query
                 ->whereNull($statusColumn)
-                ->orWhereNotIn($statusColumn, array_keys(CustomerAssignment::FOLLOW_UP_STATUSES))),
+                ->orWhereNotIn($statusColumn, array_keys(LeadStatusCatalog::current()->all()))),
             default => $query->where($statusColumn, $status),
         };
     }

@@ -42,6 +42,13 @@ class LeadSeeder extends Seeder
         'Lost' => ['Customer went with another lender.', 'Customer dropped the plan.'],
     ];
 
+    /** The status reason each "Not Eligible" remark stands for. */
+    private const REASONS = [
+        'CIBIL below 650.' => 'CIBIL Score',
+        'Salary below bank norms.' => 'Low Salary',
+        'Company not listed with any partner bank.' => 'Company Not Listed',
+    ];
+
     private DemoWorld $world;
 
     /** @var array<int, array<string, mixed>> */
@@ -114,6 +121,7 @@ class LeadSeeder extends Seeder
                     'salary' => $customer->salary,
                     'follow_up_type' => 'Call',
                     'status' => 'Interested',
+                    'status_reason' => null,
                     'next_follow_up_date' => Carbon::parse($customer->created_at)->setTime(11, 0),
                     'remarks' => 'Interested, documents received — converting to customer.',
                     'is_converted' => true,
@@ -168,6 +176,7 @@ class LeadSeeder extends Seeder
         }
 
         [$lastStatus, $lastAt, $lastNext] = end($log);
+        $remarks = $this->world->pick(self::REMARKS[$lastStatus]);
 
         return [
             'row' => [
@@ -182,8 +191,9 @@ class LeadSeeder extends Seeder
                 'salary' => $this->world->chance(0.7) ? $this->world->amount(22000, 160000, 500) : null,
                 'follow_up_type' => $this->world->weighted(['Call' => 74, 'WhatsApp' => 22, 'Email' => 2, 'Visit' => 2]),
                 'status' => $lastStatus,
+                'status_reason' => self::REASONS[$remarks] ?? null,
                 'next_follow_up_date' => $lastNext,
-                'remarks' => $this->world->pick(self::REMARKS[$lastStatus]),
+                'remarks' => $remarks,
                 'is_converted' => false,
                 'converted_customer_id' => null,
                 'bank_id' => $bankId,
@@ -544,15 +554,18 @@ class LeadSeeder extends Seeder
      */
     private function queueFollowUp(array $subject, ?int $employeeId, string $status, Carbon $at, ?Carbon $next, ?int $bankId): void
     {
+        $remarks = $this->world->pick(self::REMARKS[$status]);
+
         $this->followUps[] = [
             'customer_id' => $subject['customer_id'] ?? null,
             'ai_customer_record_id' => $subject['ai_customer_record_id'] ?? null,
             'lead_id' => $subject['lead_id'] ?? null,
             'employee_id' => $employeeId,
             'follow_up_type' => $this->world->weighted(['Call' => 76, 'WhatsApp' => 20, 'Visit' => 2, 'Email' => 2]),
-            'remarks' => $this->world->pick(self::REMARKS[$status]),
+            'remarks' => $remarks,
             'next_follow_up_date' => $next,
             'status' => $status,
+            'status_reason' => self::REASONS[$remarks] ?? null,
             'bank_id' => $bankId,
             'created_at' => $at,
             'updated_at' => $at,

@@ -29,7 +29,7 @@ enum BureauDecision: string
         };
     }
 
-    /** The follow-up status the lead moves to (CustomerAssignment::FOLLOW_UP_STATUSES). */
+    /** The follow-up status the lead moves to (a built-in LeadStatus). */
     public function leadStatus(): string
     {
         return match ($this) {

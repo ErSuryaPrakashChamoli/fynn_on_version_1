@@ -9,6 +9,7 @@ use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Resources\Leads\LeadResource;
 use App\Models\CustomerAssignment;
 use App\Models\FollowUp;
+use App\Models\Lead;
 use App\Models\User;
 use App\Services\Journey\CustomerJourneyAccessService;
 use App\Support\Demo\DemoContext;
@@ -270,6 +271,7 @@ class FollowUpReminderService
                 // the new follow_ups row itself (Lead::booted()).
                 $followUp->lead->update([
                     'status' => $outcome['status'] ?? $followUp->lead->status,
+                    'status_reason' => $this->reasonKept($followUp->lead, $outcome['status']),
                     'remarks' => $outcome['remarks'],
                     'next_follow_up_date' => $outcome['next_follow_up_date'],
                 ]);
@@ -282,6 +284,7 @@ class FollowUpReminderService
                     'employee_id' => $outcome['employee_id'] ?? $user->employee_id ?? $followUp->employee_id,
                     'follow_up_type' => $followUp->follow_up_type,
                     'status' => $outcome['status'] ?? $followUp->status,
+                    'status_reason' => $this->reasonKept($followUp, $outcome['status']),
                     'remarks' => $outcome['remarks'],
                     'next_follow_up_date' => $outcome['next_follow_up_date'],
                     'bank_id' => $followUp->bank_id,
@@ -292,6 +295,12 @@ class FollowUpReminderService
 
             return $logged ?? $followUp;
         });
+    }
+
+    /** The reason belongs to its status, so it survives only an unchanged one. */
+    private function reasonKept(Lead|FollowUp $record, ?string $newStatus): ?string
+    {
+        return $newStatus === null || $newStatus === $record->status ? $record->status_reason : null;
     }
 
     /**

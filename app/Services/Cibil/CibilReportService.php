@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Support\CibilAccess;
 use App\Support\CibilMask;
 use App\Support\CibilSubject;
+use App\Support\LeadStatusCatalog;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -559,7 +560,7 @@ class CibilReportService
      *
      * @throws AuthorizationException when the decision cannot be recorded
      */
-    public function decide(User $user, CibilReport $report, BureauDecision $decision, ?string $remarks = null): CibilReport
+    public function decide(User $user, CibilReport $report, BureauDecision $decision, ?string $remarks = null, ?string $statusReason = null): CibilReport
     {
         if (! $this->canDecide($report, $user)) {
             throw new AuthorizationException('This report is not waiting for a bureau decision.');
@@ -569,7 +570,7 @@ class CibilReportService
         $score = $report->score === null ? 'no score' : ($report->score < 300 ? 'no credit history' : "{$report->bureau->label()} score {$report->score}");
         $followUpRemark = "Bureau check: {$decision->label()} ({$score}).".($remarks ? " {$remarks}" : '');
 
-        DB::transaction(function () use ($user, $report, $decision, $remarks, $followUpRemark): void {
+        DB::transaction(function () use ($user, $report, $decision, $remarks, $statusReason, $followUpRemark): void {
             $report->forceFill([
                 'bureau_decision' => $decision,
                 'decided_by' => $user->getKey(),
@@ -577,12 +578,13 @@ class CibilReportService
                 'decision_remarks' => $remarks,
             ])->save();
 
-            $closesChase = in_array($decision->leadStatus(), CustomerAssignment::CLOSED_FOLLOW_UP_STATUSES, true);
+            $closesChase = LeadStatusCatalog::current()->closesFollowUp($decision->leadStatus());
 
             if ($report->lead !== null) {
                 // Lead::updated mirrors the status change into follow_ups.
                 $report->lead->update([
                     'status' => $decision->leadStatus(),
+                    'status_reason' => $statusReason,
                     'remarks' => $followUpRemark,
                     'next_follow_up_date' => $closesChase ? null : $report->lead->next_follow_up_date,
                 ]);
@@ -595,6 +597,7 @@ class CibilReportService
                     'employee_id' => $user->employee?->id,
                     'follow_up_type' => $latest?->follow_up_type ?? 'Call',
                     'status' => $decision->leadStatus(),
+                    'status_reason' => $statusReason,
                     'remarks' => $followUpRemark,
                     'next_follow_up_date' => $closesChase ? null : $latest?->next_follow_up_date,
                 ]);

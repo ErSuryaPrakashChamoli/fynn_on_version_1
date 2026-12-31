@@ -50,6 +50,7 @@ class FollowUp extends Model
         'remarks',
         'next_follow_up_date',
         'status',
+        'status_reason',
         'email',
         'bank_id',
     ];

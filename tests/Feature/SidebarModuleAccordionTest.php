@@ -244,7 +244,7 @@ class SidebarModuleAccordionTest extends TestCase
         $this->assertCount(12, $sidebar['Customers']);
         $this->assertContains('Cashback Forms', $sidebar['Customers']);
         $this->assertContains('Cashback Analysis', $sidebar['Customers']);
-        $this->assertCount(5, $sidebar['Leads']);
+        $this->assertCount(6, $sidebar['Leads']);
         $this->assertCount(13, $sidebar['People & Organisation']);
         $this->assertContains('Monitoring & Reports', $sidebar['Leads']);
         $this->assertContains('Designations', $sidebar['People & Organisation']);

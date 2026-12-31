@@ -183,6 +183,7 @@ class AssignedLeadExportTest extends TestCase
             'Opens' => '0',
             'Last Opened' => '',
             'Follow-Up Status' => 'Interested',
+            'Status Reason' => '',
             'Remarks' => 'Wants 5 lakh',
             'Last Follow-Up On' => '12 Nov 2026 04:15 PM',
             'Next Follow-Up' => '15 Nov 2026 11:00 AM',

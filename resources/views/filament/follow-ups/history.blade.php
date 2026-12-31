@@ -48,7 +48,7 @@
                         <div class="fynn-list-meta flex flex-wrap items-center gap-x-3 gap-y-1">
                             <span>{{ $entry->follow_up_type }}</span>
                             <span>·</span>
-                            <span>{{ $entry->status }}</span>
+                            <span>{{ $entry->status }}@if ($entry->status_reason) ({{ $entry->status_reason }})@endif</span>
                             <span>·</span>
                             <span>{{ $entry->employee?->emp_name ?? 'Admin' }}</span>
                         </div>

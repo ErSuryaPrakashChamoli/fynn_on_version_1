@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\CustomerAssignment;
 use App\Models\FollowUp;
 use App\Support\EmployeeOptions;
+use App\Support\LeadStatusCatalog;
 use App\Support\SelectedMonth;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -62,6 +63,14 @@ class FollowUpsTable
                         'Not Interested', 'Not Eligible', 'Dropped', 'Lost' => 'danger',
                         default => 'gray',
                     }),
+
+                TextColumn::make('status_reason')
+                    ->label('Status Reason')
+                    ->placeholder('-')
+                    ->wrap()
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(),
 
                 TextColumn::make('bank.bank_name')
                     ->label('Bank')
@@ -150,7 +159,7 @@ class FollowUpsTable
                 SelectFilter::make('status')
                     ->label('Status')
                     ->multiple()
-                    ->options(CustomerAssignment::FOLLOW_UP_STATUSES),
+                    ->options(fn (): array => LeadStatusCatalog::current()->all()),
 
                 SelectFilter::make('follow_up_type')
                     ->label('Type')

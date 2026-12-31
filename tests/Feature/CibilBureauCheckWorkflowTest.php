@@ -26,6 +26,7 @@ use App\Services\Cibil\FakeCibilClient;
 use App\Services\CustomerAssignmentService;
 use App\Support\BureauCheckCandidates;
 use App\Support\CibilAccess;
+use App\Support\LeadStatusCatalog;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -355,7 +356,7 @@ class CibilBureauCheckWorkflowTest extends TestCase
             ->assertActionVisible('markEligible')
             ->assertActionVisible('markNotEligible')
             ->assertActionHidden('convertToCustomer')
-            ->callAction(TestAction::make('markEligible'), ['remarks' => 'Clean repayment history'])
+            ->callAction(TestAction::make('markEligible'), ['status_reason' => 'Good CIBIL Score', 'remarks' => 'Clean repayment history'])
             ->assertHasNoActionErrors()
             ->assertNotified('Lead marked Eligible')
             ->assertActionHidden('markEligible')
@@ -389,11 +390,15 @@ class CibilBureauCheckWorkflowTest extends TestCase
 
         Livewire::test(ViewCibilReport::class, ['record' => $report->getRouteKey()])
             ->callAction(TestAction::make('markNotEligible'))
+            ->assertHasActionErrors(['status_reason' => 'required'])
+            ->setActionData(['status_reason' => 'CIBIL Score'])
+            ->callMountedAction()
             ->assertHasNoActionErrors()
             ->assertActionHidden('convertToCustomer');
 
         $lead->refresh();
         $this->assertSame('Not Eligible', $lead->status);
+        $this->assertSame('CIBIL Score', $lead->status_reason);
         $this->assertNull($lead->next_follow_up_date);
         $this->assertFalse($lead->isConvertible());
         $this->assertSame(BureauDecision::NotEligible, $report->fresh()->bureau_decision);
@@ -407,7 +412,7 @@ class CibilBureauCheckWorkflowTest extends TestCase
         $this->actingAs($this->caller);
 
         Livewire::test(ViewCibilReport::class, ['record' => $report->getRouteKey()])
-            ->callAction(TestAction::make('markEligible'))
+            ->callAction(TestAction::make('markEligible'), ['status_reason' => 'Company Listed'])
             ->assertHasNoActionErrors()
             ->assertActionVisible('convertToCustomer')
             ->callAction(TestAction::make('convertToCustomer'))
@@ -415,6 +420,7 @@ class CibilBureauCheckWorkflowTest extends TestCase
 
         $assigned->refresh();
         $this->assertSame('Eligible', $assigned->latestFollowUpStatus());
+        $this->assertSame('Company Listed', $assigned->latestFollowUp()->status_reason);
         $this->assertSame($this->callerEmployee->id, $assigned->latestFollowUp()->employee_id);
         $this->assertTrue($assigned->isEligibleForConversion());
     }
@@ -512,9 +518,9 @@ class CibilBureauCheckWorkflowTest extends TestCase
 
     public function test_bureau_check_and_eligible_are_offered_as_lead_statuses(): void
     {
-        $this->assertArrayHasKey('Bureau Check', CustomerAssignment::FOLLOW_UP_STATUSES);
-        $this->assertArrayHasKey('Eligible', CustomerAssignment::FOLLOW_UP_STATUSES);
-        $this->assertNotContains('Bureau Check', CustomerAssignment::CLOSED_FOLLOW_UP_STATUSES);
+        $this->assertArrayHasKey('Bureau Check', LeadStatusCatalog::current()->options());
+        $this->assertArrayHasKey('Eligible', LeadStatusCatalog::current()->options());
+        $this->assertNotContains('Bureau Check', LeadStatusCatalog::current()->closed());
     }
 
     // ---- Fetch again ------------------------------------------------------

@@ -61,6 +61,7 @@ use App\Filament\Resources\FollowUps\FollowUpResource;
 use App\Filament\Resources\JourneyTakeovers\JourneyTakeoverResource;
 use App\Filament\Resources\LeadAssignmentReports\LeadAssignmentReportResource;
 use App\Filament\Resources\Leads\LeadResource;
+use App\Filament\Resources\LeadStatuses\LeadStatusResource;
 use App\Filament\Resources\MonthlyCommitmentTargets\MonthlyCommitmentTargetResource;
 use App\Filament\Resources\OcrDocuments\OcrDocumentResource;
 use App\Filament\Resources\OtherBankIncentiveSlabs\OtherBankIncentiveSlabResource;
@@ -798,6 +799,8 @@ class AdminPanelProvider extends PanelProvider
                     ...$this->navigationItemsFor(AssignedLeadFollowUpCalendar::class),
                     ...$this->navigationItemsFor(LeadFollowUpOutcomes::class),
                     ...$this->navigationItemsFor(LeadAssignmentReportResource::class),
+                    // Admin only: the status dropdown and its reasons.
+                    ...$this->navigationItemsFor(LeadStatusResource::class),
                 ]),
 
                 // Everyone's own screens (hierarchy, teams, login log), the

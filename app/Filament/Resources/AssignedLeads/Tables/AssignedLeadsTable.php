@@ -16,6 +16,7 @@ use App\Services\FollowUpReminderService;
 use App\Services\HierarchyService;
 use App\Support\EmployeeOptions;
 use App\Support\LeadAssignmentFilters;
+use App\Support\LeadStatusCatalog;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -102,6 +103,17 @@ class AssignedLeadsTable
                         CustomerAssignment::BUREAU_CHECK_STATUS => 'primary',
                         default => 'gray',
                     }),
+
+                TextColumn::make('follow_up_reason')
+                    ->label('Status Reason')
+                    ->state(fn (CustomerAssignment $record): ?string => $record->latestFollowUp()?->status_reason)
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy(
+                        CustomerAssignment::latestFollowUpValueQuery('status_reason'),
+                        $direction,
+                    ))
+                    ->placeholder('-')
+                    ->wrap()
+                    ->toggleable(),
 
                 TextColumn::make('next_follow_up')
                     ->label('Next Follow Up')
@@ -201,7 +213,7 @@ class AssignedLeadsTable
                 SelectFilter::make('follow_up_status')
                     ->label('Follow-Up Status')
                     ->multiple()
-                    ->options(CustomerAssignment::FOLLOW_UP_STATUSES)
+                    ->options(fn (): array => LeadStatusCatalog::current()->all())
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         filled($data['values'] ?? null),
                         fn (Builder $query) => $query->whereLatestFollowUpStatus(array_values($data['values']))

@@ -13,8 +13,10 @@ use App\Models\User;
 use App\Services\Cibil\CibilReportService;
 use App\Services\Cibil\CibilRequestRefused;
 use App\Support\CibilAccess;
+use App\Support\LeadStatusCatalog;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
@@ -221,6 +223,13 @@ class ViewCibilReport extends ViewRecord
                 : 'The lead moves to "Not Eligible" and its follow-ups stop.')
             ->modalSubmitActionLabel("Mark {$decision->label()}")
             ->schema([
+                Select::make('status_reason')
+                    ->label("Why {$decision->label()}?")
+                    ->validationAttribute('reason')
+                    ->options(fn (): array => LeadStatusCatalog::current()->reasonOptions($decision->leadStatus()))
+                    ->visible(fn (): bool => LeadStatusCatalog::current()->reasonOptions($decision->leadStatus()) !== [])
+                    ->required(fn (): bool => LeadStatusCatalog::current()->requiresReason($decision->leadStatus())),
+
                 Textarea::make('remarks')
                     ->label('Remarks (optional)')
                     ->rows(3)
@@ -230,7 +239,7 @@ class ViewCibilReport extends ViewRecord
                 /** @var User $user */
                 $user = Filament::auth()->user();
 
-                app(CibilReportService::class)->decide($user, $this->record, $decision, $data['remarks'] ?? null);
+                app(CibilReportService::class)->decide($user, $this->record, $decision, $data['remarks'] ?? null, $data['status_reason'] ?? null);
 
                 $this->record->refresh();
 

@@ -49,10 +49,15 @@ class LeadInfolist
                         TextEntry::make('status')
                             ->badge(),
 
+                        TextEntry::make('status_reason')
+                            ->label('Status Reason')
+                            ->placeholder('-'),
+
                         TextEntry::make('next_follow_up_date')
                             ->date(),
 
                         TextEntry::make('remarks')
+                            ->label('Feedback Remarks')
                             ->columnSpanFull(),
 
                     ]),

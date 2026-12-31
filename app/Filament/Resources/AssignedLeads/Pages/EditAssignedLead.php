@@ -46,6 +46,7 @@ class EditAssignedLead extends EditRecord
         $this->pendingFollowUpData = [
             'follow_up_type' => $data['follow_up_type'],
             'status' => $data['status'],
+            'status_reason' => $data['status_reason'] ?? null,
             'bank_id' => $data['bank_id'] ?? null,
             'next_follow_up_date' => $data['next_follow_up_date'] ?? null,
             'remarks' => $data['remarks'],

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LeadStatusCatalog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Auth;
  * @property Carbon $follow_up_date
  * @property string $follow_up_type
  * @property string $status
+ * @property string|null $status_reason
  * @property Carbon|null $next_follow_up_date
  * @property string $remarks
  * @property bool $is_converted
@@ -70,6 +72,7 @@ class Lead extends Model
         'follow_up_date',
         'follow_up_type',
         'status',
+        'status_reason',
         'next_follow_up_date',
         'remarks',
         'is_converted',
@@ -126,6 +129,7 @@ class Lead extends Model
     protected const FOLLOW_UP_FIELDS = [
         'follow_up_type',
         'status',
+        'status_reason',
         'next_follow_up_date',
         'remarks',
         'bank_id',
@@ -167,6 +171,7 @@ class Lead extends Model
             'employee_id' => $this->employee_id,
             'follow_up_type' => $this->follow_up_type,
             'status' => $this->status ?? 'Pending',
+            'status_reason' => $this->status_reason,
             'remarks' => $this->remarks,
             'next_follow_up_date' => $this->next_follow_up_date,
             'bank_id' => $this->bank_id,
@@ -184,13 +189,13 @@ class Lead extends Model
     }
 
     /**
-     * Interested, Eligible (after the bureau check) and Eligible for Other
-     * Bank leads may move on to a customer file.
+     * Interested, Eligible (after the bureau check), Eligible for Other Bank
+     * and any status the Admin allows it for may move on to a customer file.
      */
     public function isConvertible(): bool
     {
         return ! $this->is_converted
-            && in_array($this->status, CustomerAssignment::CONVERTIBLE_FOLLOW_UP_STATUSES, true);
+            && LeadStatusCatalog::current()->allowsConversion($this->status);
     }
 
     /**

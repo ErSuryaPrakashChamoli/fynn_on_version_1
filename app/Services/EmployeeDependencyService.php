@@ -12,6 +12,7 @@ use App\Services\Journey\CustomerJourneyDelegationService;
 use App\Services\Journey\CustomerReassignmentService;
 use App\Services\Journey\JourneySlaService;
 use App\Support\EmployeeOptions;
+use App\Support\LeadStatusCatalog;
 use App\Support\ReportingTree;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -197,7 +198,7 @@ class EmployeeDependencyService
             ->whereNull('customer_assignments.converted_at')
             ->whereNotIn('customer_assignments.id', CustomerAssignment::query()
                 ->select('customer_assignments.id')
-                ->whereLatestFollowUpStatus(CustomerAssignment::CLOSED_FOLLOW_UP_STATUSES));
+                ->whereLatestFollowUpStatus(LeadStatusCatalog::current()->closed()));
     }
 
     /**
@@ -212,7 +213,7 @@ class EmployeeDependencyService
             ->where('leads.is_converted', false)
             ->where(function (Builder $query): void {
                 $query->whereNull('leads.status')
-                    ->orWhereNotIn('leads.status', CustomerAssignment::CLOSED_FOLLOW_UP_STATUSES);
+                    ->orWhereNotIn('leads.status', LeadStatusCatalog::current()->closed());
             });
     }
 

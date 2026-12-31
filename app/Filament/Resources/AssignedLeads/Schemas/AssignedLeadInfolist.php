@@ -336,12 +336,17 @@ class AssignedLeadInfolist
             TextEntry::make('status')
                 ->badge(),
 
+            TextEntry::make('status_reason')
+                ->label('Status Reason')
+                ->placeholder('-'),
+
             TextEntry::make('next_follow_up_date')
                 ->label('Next Follow Up')
                 ->dateTime('d M Y h:i A')
                 ->placeholder('-'),
 
             TextEntry::make('remarks')
+                ->label('Feedback Remarks')
                 ->columnSpanFull(),
         ];
     }

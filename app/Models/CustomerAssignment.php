@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\LeadStatusCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,45 +11,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class CustomerAssignment extends Model
 {
     /**
-     * Every remark type a follow-up on an assigned lead can carry.
-     *
-     * @var array<string, string>
-     */
-    public const FOLLOW_UP_STATUSES = [
-        'Pending' => 'Pending',
-        'Call Back' => 'Call Back',
-        'Interested' => 'Interested',
-        self::BUREAU_CHECK_STATUS => self::BUREAU_CHECK_STATUS,
-        'Eligible' => 'Eligible',
-        'Not Interested' => 'Not Interested',
-        'Busy' => 'Busy',
-        'No Response' => 'No Response',
-        'Not Eligible' => 'Not Eligible',
-        'Eligible for Other Bank' => 'Eligible for Other Bank',
-        'Dropped' => 'Dropped',
-    ];
-
-    /**
      * A lead marked with this waits for a CIBIL pull: it is listed in the
      * CIBIL fetch form's lead picker until the manager records the bureau
      * decision, which moves it to Eligible or Not Eligible.
      */
     public const BUREAU_CHECK_STATUS = 'Bureau Check';
-
-    /**
-     * Remark types that end the chase, so no next follow-up is expected.
-     *
-     * @var list<string>
-     */
-    public const CLOSED_FOLLOW_UP_STATUSES = ['Not Interested', 'Not Eligible', 'Dropped'];
-
-    /**
-     * Remark types from which a lead may be converted to a customer, for
-     * both My Leads and assigned leads.
-     *
-     * @var list<string>
-     */
-    public const CONVERTIBLE_FOLLOW_UP_STATUSES = ['Interested', 'Eligible', 'Eligible for Other Bank'];
 
     protected $fillable = [
         'batch_id',
@@ -202,7 +169,7 @@ class CustomerAssignment extends Model
         return $query->whereNull('customer_assignments.converted_at')
             ->where(self::latestFollowUpValueQuery('next_follow_up_date'), '<', now())
             ->where(function (Builder $query): void {
-                foreach (self::CLOSED_FOLLOW_UP_STATUSES as $status) {
+                foreach (LeadStatusCatalog::current()->closed() as $status) {
                     $query->where(self::latestFollowUpValueQuery('status'), '!=', $status);
                 }
             });
@@ -271,7 +238,7 @@ class CustomerAssignment extends Model
     {
         return blank($this->customer_id)
             && filled($this->ai_customer_record_id)
-            && in_array($this->latestFollowUpStatus(), self::CONVERTIBLE_FOLLOW_UP_STATUSES, true);
+            && LeadStatusCatalog::current()->allowsConversion($this->latestFollowUpStatus());
     }
 
     /**

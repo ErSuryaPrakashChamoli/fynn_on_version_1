@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\AssignedLeads\Schemas;
 
+use App\Filament\Resources\LeadStatuses\Schemas\LeadStatusFields;
 use App\Models\Bank;
 use App\Models\City;
 use App\Models\CustomerAssignment;
+use App\Models\FollowUp;
 use App\Services\PanDuplicateService;
 use Coolsam\Flatpickr\Forms\Components\Flatpickr;
 use Filament\Forms\Components\Select;
@@ -77,6 +79,7 @@ class AssignedLeadForm
             'residence_location' => $customer?->residence_location ?? $aiRecord?->prospectValue('residence_location'),
             'salary' => $customer?->salary ?? $aiRecord?->prospectValue('salary'),
             'status' => $latestFollowUp?->status ?? 'Pending',
+            'status_reason' => $latestFollowUp?->status_reason,
             'bank_id' => $latestFollowUp?->bank_id,
             'next_follow_up_date' => $latestFollowUp?->next_follow_up_date?->format('Y-m-d H:i'),
         ];
@@ -178,20 +181,9 @@ class AssignedLeadForm
                             ])
                             ->required(),
 
-                        Select::make('status')
-                            ->label('Status')
-                            ->options(CustomerAssignment::FOLLOW_UP_STATUSES)
-                            ->live()
-                            ->required()
-                            ->afterStateUpdated(function ($state, $set) {
-                                if (in_array($state, CustomerAssignment::CLOSED_FOLLOW_UP_STATUSES)) {
-                                    $set('next_follow_up_date', null);
-                                }
+                        LeadStatusFields::status(fn (?CustomerAssignment $record): ?FollowUp => $record?->latestFollowUp()),
 
-                                if ($state !== 'Eligible for Other Bank') {
-                                    $set('bank_id', null);
-                                }
-                            }),
+                        LeadStatusFields::reason(fn (?CustomerAssignment $record): ?FollowUp => $record?->latestFollowUp()),
 
                         Select::make('bank_id')
                             ->label('Bank Name')
@@ -217,12 +209,13 @@ class AssignedLeadForm
                             ->format('Y-m-d H:i')
                             ->displayFormat('d M Y h:i K')
                             ->minDate(today())
-                            ->required(fn (Get $get) => ! in_array($get('status'), CustomerAssignment::CLOSED_FOLLOW_UP_STATUSES))
-                            ->visible(fn (Get $get) => ! in_array($get('status'), CustomerAssignment::CLOSED_FOLLOW_UP_STATUSES))
+                            ->required(fn (Get $get) => LeadStatusFields::expectsNextFollowUp($get('status')))
+                            ->visible(fn (Get $get) => LeadStatusFields::expectsNextFollowUp($get('status')))
                             ->placeholder('Select date & time')
                             ->suffixIcon('heroicon-m-calendar'),
 
                         Textarea::make('remarks')
+                            ->label('Feedback Remarks')
                             ->rows(4)
                             ->required()
                             ->columnSpanFull(),

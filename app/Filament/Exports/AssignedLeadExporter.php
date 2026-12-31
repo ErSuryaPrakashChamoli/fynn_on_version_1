@@ -57,6 +57,9 @@ class AssignedLeadExporter extends Exporter
             ExportColumn::make('follow_up_status')
                 ->label('Follow-Up Status')
                 ->state(fn (CustomerAssignment $record): string => $record->latest_follow_up_status ?? 'Pending'),
+            ExportColumn::make('latest_status_reason')
+                ->label('Status Reason')
+                ->state(fn (CustomerAssignment $record): ?string => $record->latest_follow_up_reason),
             ExportColumn::make('latest_remarks')
                 ->label('Remarks')
                 ->state(fn (CustomerAssignment $record): ?string => $record->latest_follow_up_remarks),
@@ -116,6 +119,7 @@ class AssignedLeadExporter extends Exporter
             ])
             ->addSelect([
                 'latest_follow_up_status' => CustomerAssignment::latestFollowUpValueQuery('status'),
+                'latest_follow_up_reason' => CustomerAssignment::latestFollowUpValueQuery('status_reason'),
                 'latest_follow_up_remarks' => CustomerAssignment::latestFollowUpValueQuery('remarks'),
                 'latest_follow_up_at' => CustomerAssignment::latestFollowUpValueQuery('created_at'),
                 'latest_next_follow_up_date' => CustomerAssignment::latestFollowUpValueQuery('next_follow_up_date'),
