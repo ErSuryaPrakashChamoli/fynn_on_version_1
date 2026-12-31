@@ -12,6 +12,7 @@ use App\Models\CustomerEligibilityLog;
 use App\Models\CustomerEligibilityRequest;
 use App\Models\User;
 use App\Services\Journey\CustomerJourneyAccessService;
+use App\Support\CustomerStatusCatalog;
 use App\Support\HierarchyHelper;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -45,16 +46,6 @@ class CustomerEligibilityService
         self::ELIGIBLE => 'Eligible',
         self::NOT_ELIGIBLE => 'Not Eligible',
         self::CONSENT_PENDING => 'Consent Pending',
-    ];
-
-    /** @var array<string, string> */
-    public const NOT_ELIGIBLE_REASONS = [
-        'company_not_listed' => 'Company Not Listed',
-        'cibil_score' => 'CIBIL Score',
-        'defaulter_bounces' => 'Defaulter / Bounces',
-        'no_residence_proof' => 'No Residence Proof',
-        'low_salary' => 'Low Salary',
-        'location_issue' => 'Location',
     ];
 
     public static function statusLabel(?string $status): string
@@ -147,27 +138,30 @@ class CustomerEligibilityService
     }
 
     /** Records the status a file was created with, as the log's first line. */
-    public function logCreation(Customer $customer, ?User $user): void
+    public function logCreation(Customer $customer, ?User $user, ?string $remarks = null): void
     {
-        $this->writeLog($customer, EligibilityLogEvent::Created, null, $customer->eligibility_status, null, $user);
+        $this->writeLog($customer, EligibilityLogEvent::Created, null, $customer->eligibility_status, $remarks, $user);
     }
 
     /**
-     * Moves a Consent Pending file to Eligible or Not Eligible.
+     * Moves a Consent Pending file to Eligible or Not Eligible. $reason is one
+     * of the Admin's options for the new status (CustomerStatusCatalog).
      *
      * @throws AuthorizationException
      */
-    public function changeStatus(User $user, Customer $customer, string $toStatus, ?string $notEligibleReason = null, ?string $remarks = null): void
+    public function changeStatus(User $user, Customer $customer, string $toStatus, ?string $reason = null, ?string $remarks = null): void
     {
         if (! in_array($toStatus, [self::ELIGIBLE, self::NOT_ELIGIBLE], true)) {
             throw new AuthorizationException('Eligibility can only be changed to Eligible or Not Eligible.');
         }
 
-        if ($toStatus === self::NOT_ELIGIBLE && ! array_key_exists((string) $notEligibleReason, self::NOT_ELIGIBLE_REASONS)) {
-            throw new AuthorizationException('Choose why the file is not eligible.');
+        $this->ensureReasonIsOffered($toStatus, $reason);
+
+        if (blank($reason) && CustomerStatusCatalog::current()->requiresReason('eligibility_status', $toStatus)) {
+            throw new AuthorizationException('Choose why the file is '.self::statusLabel($toStatus).'.');
         }
 
-        $log = DB::transaction(function () use ($user, $customer, $toStatus, $notEligibleReason, $remarks): CustomerEligibilityLog {
+        $log = DB::transaction(function () use ($user, $customer, $toStatus, $reason, $remarks): CustomerEligibilityLog {
             $current = $this->lockCustomer($customer);
 
             if (! $this->canChangeStatus($user, $current)) {
@@ -178,7 +172,7 @@ class CustomerEligibilityService
 
             $customer->forceFill([
                 'eligibility_status' => $toStatus,
-                'eligibility_reason' => $toStatus === self::NOT_ELIGIBLE ? $notEligibleReason : null,
+                'eligibility_reason' => filled($reason) ? $reason : null,
                 'journey_status' => $toStatus === self::ELIGIBLE ? 'sfl' : 'not_started',
             ])->save();
 
@@ -225,9 +219,11 @@ class CustomerEligibilityService
      *
      * @throws AuthorizationException
      */
-    public function approve(User $reviewer, CustomerEligibilityRequest $request, ?string $note = null): void
+    public function approve(User $reviewer, CustomerEligibilityRequest $request, ?string $note = null, ?string $reason = null): void
     {
-        $log = DB::transaction(function () use ($reviewer, $request, $note): CustomerEligibilityLog {
+        $this->ensureReasonIsOffered(self::ELIGIBLE, $reason);
+
+        $log = DB::transaction(function () use ($reviewer, $request, $note, $reason): CustomerEligibilityLog {
             $current = $this->lockRequest($request, $reviewer);
             $customer = $this->lockCustomer($current->customer);
 
@@ -244,7 +240,7 @@ class CustomerEligibilityService
 
             $request->customer->forceFill([
                 'eligibility_status' => self::ELIGIBLE,
-                'eligibility_reason' => null,
+                'eligibility_reason' => filled($reason) ? $reason : null,
                 'journey_status' => 'sfl',
             ])->save();
 
@@ -282,6 +278,16 @@ class CustomerEligibilityService
     | Internals
     |--------------------------------------------------------------------------
     */
+
+    /**
+     * @throws AuthorizationException
+     */
+    private function ensureReasonIsOffered(string $status, ?string $reason): void
+    {
+        if (filled($reason) && ! array_key_exists($reason, CustomerStatusCatalog::current()->reasonOptions('eligibility_status', $status))) {
+            throw new AuthorizationException('Choose a reason from the list.');
+        }
+    }
 
     /** Re-reads the file under a row lock so two people cannot race a change. */
     private function lockCustomer(Customer $customer): Customer
@@ -330,9 +336,21 @@ class CustomerEligibilityService
             'event' => $event,
             'from_status' => $fromStatus,
             'to_status' => $toStatus,
+            'reason' => $this->loggedReason($customer, $event),
             'remarks' => filled($remarks) ? $remarks : null,
             'user_id' => $user?->id,
         ]);
+    }
+
+    /**
+     * The reason's label at the time, for the lines that set a status, so the
+     * log still reads right after the Admin renames or deletes the option.
+     */
+    private function loggedReason(Customer $customer, EligibilityLogEvent $event): ?string
+    {
+        return in_array($event, [EligibilityLogEvent::Created, EligibilityLogEvent::StatusChanged, EligibilityLogEvent::RequestApproved], true)
+            ? CustomerStatusCatalog::current()->reasonLabel('eligibility_status', $customer->eligibility_status, $customer->eligibility_reason)
+            : null;
     }
 
     /**
@@ -371,7 +389,7 @@ class CustomerEligibilityService
 
             Notification::make()
                 ->title("Eligibility: {$customer->customer_name}")
-                ->body(trim("{$actor->name} {$summary}.".($log->remarks ? " — {$log->remarks}" : '')))
+                ->body(trim("{$actor->name} {$summary}".($log->reason ? " ({$log->reason})" : '').'.'.($log->remarks ? " — {$log->remarks}" : '')))
                 ->icon('heroicon-o-shield-check')
                 ->color($log->event->color())
                 ->actions([

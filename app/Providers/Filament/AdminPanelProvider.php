@@ -54,6 +54,7 @@ use App\Filament\Resources\CustomerReassignments\CustomerReassignmentResource;
 use App\Filament\Resources\Customers\CustomerResource;
 use App\Filament\Resources\CustomerSettlements\CustomerSettlementResource;
 use App\Filament\Resources\CustomerSlaBreaches\CustomerSlaBreachResource;
+use App\Filament\Resources\CustomerStatuses\CustomerStatusResource;
 use App\Filament\Resources\Designations\DesignationResource;
 use App\Filament\Resources\EmployeePerformanceReports\EmployeePerformanceReportResource;
 use App\Filament\Resources\Employees\EmployeeResource;
@@ -768,6 +769,8 @@ class AdminPanelProvider extends PanelProvider
                     // Saved upload fields replace hand-made Data Templates
                     // (AiDocumentSchemaResource stays reachable by URL only).
                     ...$this->navigationItemsFor(CustomerDataFieldResource::class),
+                    // Admin only: the reasons behind each journey status.
+                    ...$this->navigationItemsFor(CustomerStatusResource::class),
                 ]),
 
                 // Standalone module: each salesperson's morning commitment

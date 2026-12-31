@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Customer;
 use App\Models\CustomerStageHistory;
+use App\Support\CustomerStatusCatalog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -49,6 +50,7 @@ class CustomerJourneyService
             $customer->update([
                 'journey_status' => 'underwriting',
                 'underwriting_status' => 'in_process',
+                'underwriting_reason' => null,
             ]);
 
             // self::log(
@@ -76,6 +78,7 @@ class CustomerJourneyService
         $bank = ($data['sanctioned_bank'] ?? null) ?: $customer->bank_eligible_for;
 
         $missing = array_filter([
+            'underwriting_reason' => self::missingReason('underwriting_status', 'approved', $data['underwriting_reason'] ?? null),
             'approval_date' => blank($data['approval_date'] ?? null) ? 'Enter the approval date.' : null,
             'underwriting_remarks' => blank($data['underwriting_remarks'] ?? null) ? 'Enter the underwriting remarks.' : null,
             'approved_loan_amount' => self::positiveAmount($data['approved_loan_amount'] ?? null) === null ? 'Enter the approved sanctioned amount.' : null,
@@ -112,6 +115,7 @@ class CustomerJourneyService
         $disbursed = $status === 'disbursed';
 
         $missing = array_filter([
+            'disbursal_reason' => self::missingReason('disbursal_status', $status, $data['disbursal_reason'] ?? null),
             'disbursal_date' => $disbursed && blank($data['disbursal_date'] ?? null) ? 'Enter the disbursal date.' : null,
             'channel' => $disbursed && blank($data['channel'] ?? null) ? 'Choose the channel.' : null,
             'sanctioned_loan_amount' => $disbursed && self::positiveAmount($data['sanctioned_loan_amount'] ?? null) === null ? 'Enter the final net disbursed loan amount.' : null,
@@ -127,6 +131,16 @@ class CustomerJourneyService
         if ($missing !== []) {
             throw ValidationException::withMessages($missing);
         }
+    }
+
+    /** The message for a reason the Admin made mandatory and nobody chose, if any. */
+    protected static function missingReason(string $field, string $status, ?string $reason): ?string
+    {
+        $catalog = CustomerStatusCatalog::current();
+
+        return blank($reason) && $catalog->requiresReason($field, $status)
+            ? "Choose why the file is {$catalog->statusLabel($field, $status)}."
+            : null;
     }
 
     /**
@@ -168,6 +182,7 @@ class CustomerJourneyService
                 'other_sanctioned_bank' => $data['other_sanctioned_bank'] ?? null,
                 'approved_remarks' => $data['approved_remarks'] ?? null,
                 'approval_date' => $data['approval_date'] ?? null,
+                'underwriting_reason' => ($data['underwriting_reason'] ?? null) ?: null,
                 'underwriting_remarks' => $data['underwriting_remarks'] ?? null,
             ]);
 
@@ -249,6 +264,7 @@ class CustomerJourneyService
             $customer->update([
                 'journey_status' => $journeyStatus,
                 'disbursal_status' => $data['disbursal_status'] ?? null,
+                'disbursal_reason' => ($data['disbursal_reason'] ?? null) ?: null,
                 'disbursal_date' => ($data['disbursal_status'] ?? null) === 'disbursed'
                     ? ($data['disbursal_date'] ?? null)
                     : null,

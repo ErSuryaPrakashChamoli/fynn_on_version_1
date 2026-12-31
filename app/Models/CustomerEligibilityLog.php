@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property EligibilityLogEvent $event
  * @property string|null $from_status
  * @property string|null $to_status
+ * @property string|null $reason
  * @property string|null $remarks
  * @property int|null $user_id
  * @property Carbon|null $created_at
@@ -37,6 +38,7 @@ class CustomerEligibilityLog extends Model
         'event',
         'from_status',
         'to_status',
+        'reason',
         'remarks',
         'user_id',
     ];

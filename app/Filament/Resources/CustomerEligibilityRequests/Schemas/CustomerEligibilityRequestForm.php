@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CustomerEligibilityRequests\Schemas;
 use App\Models\Customer;
 use App\Models\User;
 use App\Services\CustomerEligibilityService;
+use App\Support\CustomerStatusCatalog;
 use App\Support\HierarchyHelper;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Placeholder;
@@ -61,7 +62,7 @@ class CustomerEligibilityRequestForm
                             ->content(function (Get $get): string {
                                 $reason = Customer::query()->whereKey($get('customer_id'))->value('eligibility_reason');
 
-                                return CustomerEligibilityService::NOT_ELIGIBLE_REASONS[$reason] ?? '—';
+                                return CustomerStatusCatalog::current()->reasonLabel('eligibility_status', CustomerEligibilityService::NOT_ELIGIBLE, $reason) ?? '—';
                             }),
 
                         Textarea::make('reason')

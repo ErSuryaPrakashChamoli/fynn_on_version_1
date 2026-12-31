@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Customers\Schemas;
 use App\Enums\CashbackType;
 use App\Enums\JourneyModule;
 use App\Filament\Resources\Customers\Pages\CreateCustomer;
+use App\Filament\Resources\CustomerStatuses\Schemas\CustomerStatusFields;
 use App\Models\Bank;
 use App\Models\City;
 use App\Models\Customer;
@@ -22,6 +23,7 @@ use App\Services\CustomerJourneyService;
 use App\Services\Journey\CustomerJourneyAccessService;
 use App\Services\OtherBankSupportService;
 use App\Services\PanDuplicateService;
+use App\Support\CustomerStatusCatalog;
 use App\Support\HierarchyHelper;
 use App\Support\PanMatch;
 use Closure;
@@ -277,6 +279,7 @@ class CustomerForm
             'other_sanctioned_bank' => $get('other_sanctioned_bank'),
             'approved_remarks' => $get('approved_remarks'),
             'approval_date' => $get('approval_date'),
+            'underwriting_reason' => $get('underwriting_reason'),
             'underwriting_remarks' => $get('underwriting_remarks'),
         ];
     }
@@ -290,6 +293,7 @@ class CustomerForm
     {
         return [
             'disbursal_status' => $get('disbursal_status'),
+            'disbursal_reason' => $get('disbursal_reason'),
             'disbursal_date' => $get('disbursal_date'),
             'channel' => $get('channel'),
             'sanctioned_loan_amount' => $get('sanctioned_loan_amount'),
@@ -770,7 +774,7 @@ class CustomerForm
 
                             ->disabled(
                                 fn (?Customer $record, $livewire) => self::lockCallerFields($record)
-                                    || $livewire->isApprovedPanRequest
+                                    || self::isApprovedPanRequest($livewire)
                             )
 
                             ->suffixIcon('heroicon-m-arrow-path')
@@ -1020,6 +1024,7 @@ class CustomerForm
                             ])
                             ->live()
                             ->afterStateUpdated(function ($state, callable $set) {
+                                $set('eligibility_reason', null);
 
                                 switch ($state) {
 
@@ -1101,15 +1106,22 @@ class CustomerForm
                             ->preload()
                             ->nullable(),
 
-                        Select::make('eligibility_reason')
-                            ->label('Not Eligible Reason')
-                            ->options(CustomerEligibilityService::NOT_ELIGIBLE_REASONS)
+                        CustomerStatusFields::reason('eligibility_status', fn (string $operation): bool => $operation !== 'edit')
                             ->disabled(
-                                fn (Get $get, string $operation) => $operation === 'edit'
-                                    || self::hasPanConflict($get)
-                            )
-                            ->visible(fn (Get $get): bool => $get('eligibility_status') === 'not_eligible')
-                            ->required(fn (Get $get): bool => $get('eligibility_status') === 'not_eligible'),
+                                fn (Get $get, string $operation, $livewire): bool => $operation === 'edit'
+                                    || (self::hasPanConflict($get) && ! self::isApprovedPanRequest($livewire))
+                            ),
+
+                        // Not a column: it becomes the first line of the file's
+                        // eligibility log (CreateCustomer::afterCreate).
+                        Textarea::make('eligibility_remarks')
+                            ->label('Eligibility Remarks')
+                            ->rows(2)
+                            ->maxLength(1000)
+                            ->dehydrated(false)
+                            ->visible(fn (Get $get, string $operation): bool => $operation === 'create' && filled($get('eligibility_status')))
+                            ->disabled(fn (Get $get, $livewire): bool => self::hasPanConflict($get) && ! self::isApprovedPanRequest($livewire))
+                            ->columnSpanFull(),
                     ])
                     ->columns(2)
                     ->columnSpanFull()
@@ -1337,10 +1349,15 @@ class CustomerForm
                                         'complete' => 'Complete',
                                     ])
                                     ->live()
+                                    ->afterStateUpdated(fn (callable $set) => $set('documentation_reason', null))
                                     // ->required()
                                     ->required(fn (Get $get) => $get('eligibility_status') === 'eligible')
                                     // Fix: Underwriting ya uske aage selection freeze ho jaye
                                     ->disabled(fn (Get $get, ?Customer $record): bool => self::lockedPastStep($get, $record, 'documentation_status', self::PAST_SFL))
+                                    ->dehydrated(),
+
+                                CustomerStatusFields::reason('documentation_status', fn (Get $get): bool => $get('journey_status') === 'sfl')
+                                    ->disabled(fn (Get $get, ?Customer $record): bool => self::lockedPastStep($get, $record, 'documentation_reason', self::PAST_SFL))
                                     ->dehydrated(),
 
                                 CheckboxList::make('pending_document')
@@ -1440,11 +1457,16 @@ class CustomerForm
                                     ])
                                     ->disabled(fn (Get $get): bool => in_array(strtolower((string) $get('journey_status')), self::PAST_UNDERWRITING, true))
                                     ->live()
+                                    ->afterStateUpdated(fn (callable $set) => $set('underwriting_reason', null))
                                     ->required(function (Get $get) {
                                         return auth()->user()->hasAnyRole(['Admin', 'Team Leader', 'Manager', 'Cluster Manager', 'Business Head', OtherBankSupportService::ROLE])
                                             && $get('documentation_status') === 'complete';
                                     }),
                                 // ->required(fn(Get $get) => $get('documentation_status') === 'complete'),
+
+                                CustomerStatusFields::reason('underwriting_status', fn (Get $get): bool => $get('journey_status') === 'underwriting')
+                                    ->disabled(fn (Get $get, ?Customer $record): bool => self::lockedPastStep($get, $record, 'underwriting_reason', self::PAST_UNDERWRITING))
+                                    ->dehydrated(),
 
                                 DatePicker::make('approval_date')
                                     ->displayFormat('d F Y')
@@ -1634,9 +1656,14 @@ class CustomerForm
                                         'on_hold' => 'On Hold',
                                     ])
                                     ->live()
+                                    ->afterStateUpdated(fn (callable $set) => $set('disbursal_reason', null))
                                     ->dehydrated(true)
                                     ->disabled(fn (Get $get): bool => in_array(strtolower((string) $get('journey_status')), ['sanctioned', 'not_approved', 'dropped']))
                                     ->required(),
+
+                                CustomerStatusFields::reason('disbursal_status', fn (Get $get): bool => in_array($get('journey_status'), ['approved', 'carry_forward'], true))
+                                    ->disabled(fn (Get $get, ?Customer $record): bool => self::lockedPastStep($get, $record, 'disbursal_reason', ['sanctioned', 'not_approved', 'dropped']))
+                                    ->dehydrated(),
 
                                 DatePicker::make('disbursal_date')
                                     ->label('Disbursal Date')
@@ -2256,13 +2283,7 @@ class CustomerForm
                             ->schema([
                                 Select::make('journey_not_approved_reason')
                                     ->label('Not Approved Stage Reason')
-                                    ->options([
-                                        'cibil_score' => 'CIBIL Score Issue',
-                                        'defaulter_bounces' => 'Defaulter / Technical Bounces',
-                                        'no_residence_proof' => 'No Residence Proof Found',
-                                        'low_salary' => 'Low Salary Cap',
-                                        'location_issue' => 'Location Blacklisted',
-                                    ])
+                                    ->options(fn (?Customer $record): array => CustomerStatusCatalog::current()->reasonOptions('journey_status', 'not_approved', $record?->journey_not_approved_reason))
                                     ->required(),
 
                                 Textarea::make('not_approved_remarks')

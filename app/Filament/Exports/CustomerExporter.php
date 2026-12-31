@@ -51,6 +51,7 @@ class CustomerExporter extends Exporter
             ExportColumn::make('eligibility_reason'),
             ExportColumn::make('journey_status'),
             ExportColumn::make('disbursal_status'),
+            ExportColumn::make('disbursal_reason'),
             ExportColumn::make('carry_forward_date'),
             ExportColumn::make('disbursal_finalized')
                 ->formatStateUsing(fn (mixed $state): string => $state ? 'Yes' : 'No'),
@@ -66,10 +67,12 @@ class CustomerExporter extends Exporter
             ExportColumn::make('documents_submitted')
                 ->formatStateUsing(fn (mixed $state): string => $state ? 'Yes' : 'No'),
             ExportColumn::make('underwriting_status'),
+            ExportColumn::make('underwriting_reason'),
             ExportColumn::make('credit_approval_completed')
                 ->formatStateUsing(fn (mixed $state): string => $state ? 'Yes' : 'No'),
             ExportColumn::make('approval_date'),
             ExportColumn::make('documentation_status'),
+            ExportColumn::make('documentation_reason'),
             ExportColumn::make('pending_document'),
             ExportColumn::make('journey_not_approved_reason'),
             ExportColumn::make('application_no'),

@@ -75,6 +75,7 @@ class CustomerDisbursalDateFilterTest extends TestCase
 
         $carriedForward = CustomerJourneyService::sanction($customer2, [
             'disbursal_status' => 'carry_forward',
+            'disbursal_reason' => 'Agreement Pending',
             'carry_forward_date' => '2026-09-01',
             'sanctioned_remarks' => 'ok',
         ]);

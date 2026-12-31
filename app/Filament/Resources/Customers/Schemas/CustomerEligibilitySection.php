@@ -2,16 +2,17 @@
 
 namespace App\Filament\Resources\Customers\Schemas;
 
+use App\Filament\Resources\CustomerStatuses\Schemas\CustomerStatusFields;
 use App\Models\Customer;
 use App\Models\User;
 use App\Services\CustomerEligibilityService;
+use App\Support\CustomerStatusCatalog;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -51,6 +52,7 @@ class CustomerEligibilitySection
                 View::make('filament.components.customer-eligibility-log')
                     ->viewData(fn (?Customer $record): array => [
                         'status' => $record?->eligibility_status,
+                        'reason' => CustomerStatusCatalog::current()->reasonLabel('eligibility_status', $record?->eligibility_status, $record?->eligibility_reason),
                         'pendingRequest' => $record ? app(CustomerEligibilityService::class)->pendingRequest($record) : null,
                         'logs' => $record ? app(CustomerEligibilityService::class)->logs($record) : collect(),
                     ]),
@@ -77,13 +79,10 @@ class CustomerEligibilitySection
                     ])
                     ->searchable(false)
                     ->live()
+                    ->afterStateUpdated(fn (callable $set) => $set('eligibility_reason', null))
                     ->required(),
 
-                Select::make('eligibility_reason')
-                    ->label('Not Eligible Reason')
-                    ->options(CustomerEligibilityService::NOT_ELIGIBLE_REASONS)
-                    ->visible(fn (Get $get): bool => $get('eligibility_status') === CustomerEligibilityService::NOT_ELIGIBLE)
-                    ->required(fn (Get $get): bool => $get('eligibility_status') === CustomerEligibilityService::NOT_ELIGIBLE),
+                CustomerStatusFields::reason('eligibility_status'),
 
                 Textarea::make('remarks')
                     ->label('Remarks')
@@ -144,6 +143,8 @@ class CustomerEligibilitySection
             ->modalDescription('The file becomes Eligible, moves to SFL, and its eligibility is locked.')
             ->modalSubmitActionLabel('Approve')
             ->schema([
+                self::approvalReason(),
+
                 Textarea::make('review_note')
                     ->label('Note (optional)')
                     ->rows(2)
@@ -155,11 +156,21 @@ class CustomerEligibilitySection
                         $user,
                         app(CustomerEligibilityService::class)->pendingRequest($record) ?? throw new AuthorizationException('There is no pending request on this file.'),
                         $data['review_note'] ?? null,
+                        $data['eligibility_reason'] ?? null,
                     ),
                     'Request approved — file is now Eligible',
                     $livewire,
                 );
             });
+    }
+
+    /** Optional "why" for the Admin's approval, also used by the requests list. */
+    public static function approvalReason(): Select
+    {
+        return Select::make('eligibility_reason')
+            ->label('Why Eligible? (optional)')
+            ->options(fn (): array => CustomerStatusCatalog::current()->reasonOptions('eligibility_status', CustomerEligibilityService::ELIGIBLE))
+            ->visible(fn (Select $component): bool => $component->getOptions() !== []);
     }
 
     private static function rejectAction(): Action

@@ -66,6 +66,8 @@ class CustomerImporter extends Importer
                 ->rules(['max:255']),
             ImportColumn::make('documentation_status')
                 ->rules(['max:255']),
+            ImportColumn::make('documentation_reason')
+                ->rules(['max:120']),
             ImportColumn::make('pending_document'),
             ImportColumn::make('journey_not_approved_reason')
                 ->rules(['max:255']),

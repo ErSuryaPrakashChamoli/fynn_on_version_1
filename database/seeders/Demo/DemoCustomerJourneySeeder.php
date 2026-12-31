@@ -413,6 +413,11 @@ class DemoCustomerJourneySeeder extends Seeder
 
             return CustomerJourneyService::sanction($customer, [
                 'disbursal_status' => $disbursalStatus,
+                'disbursal_reason' => match ($disbursalStatus) {
+                    'dropped' => fake()->randomElement(['Took Loan Elsewhere', 'Rate or Charges Not Acceptable', 'Loan No Longer Needed']),
+                    'carry_forward' => 'Customer Asked for Later Date',
+                    default => 'Full Amount Disbursed',
+                },
                 'disbursal_date' => $plan['disbursal']->toDateString(),
                 'channel' => $disbursalStatus === 'carry_forward' ? null : fake()->randomElement(self::CHANNELS),
                 'sanctioned_loan_amount' => $disbursalStatus === 'disbursed' ? (string) $sanctionedAmount : null,

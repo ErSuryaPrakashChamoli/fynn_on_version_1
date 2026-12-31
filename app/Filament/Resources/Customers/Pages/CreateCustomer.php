@@ -486,7 +486,7 @@ class CreateCustomer extends CreateRecord
         // The lead's CIBIL reports stay its history and now also show on the new file.
         app(CibilReportService::class)->linkConvertedLead($this->record, $this->leadId, $convertedAssignmentIds, auth()->user());
 
-        app(CustomerEligibilityService::class)->logCreation($this->record, auth()->user());
+        app(CustomerEligibilityService::class)->logCreation($this->record, auth()->user(), $this->data['eligibility_remarks'] ?? null);
     }
 
     protected function getRedirectUrl(): string

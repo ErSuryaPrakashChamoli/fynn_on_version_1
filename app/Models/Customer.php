@@ -4,10 +4,11 @@ namespace App\Models;
 
 use App\Enums\JourneyModule;
 use App\Services\Journey\CustomerJourneyAccessService;
+use App\Services\OtherBankSupportService;
 // use Spatie\Activitylog\Traits\LogsActivity;
 // use Spatie\Activitylog\LogOptions;
 
-use App\Services\OtherBankSupportService;
+use App\Support\CustomerStatusCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -46,15 +47,18 @@ use Throwable;
  * @property string|null $eligibility_reason
  * @property string|null $journey_status
  * @property string|null $disbursal_status
+ * @property string|null $disbursal_reason
  * @property string|null $carry_forward_date
  * @property int $disbursal_finalized
  * @property string|null $disbursal_date
  * @property array<array-key, mixed>|null $disbursal_pdf
  * @property bool $documents_submitted
  * @property string|null $underwriting_status
+ * @property string|null $underwriting_reason
  * @property int $credit_approval_completed
  * @property string|null $approval_date
  * @property string|null $documentation_status
+ * @property string|null $documentation_reason
  * @property array<array-key, mixed>|null $pending_document
  * @property string|null $journey_not_approved_reason
  * @property string|null $application_no
@@ -182,6 +186,7 @@ class Customer extends Model
         'application_no',
         'lan_no',
         'documentation_status',
+        'documentation_reason',
         'pending_document',
         'sfl_remarks',
         'underwriting_remarks',
@@ -193,8 +198,10 @@ class Customer extends Model
         'eligible_loan_amount',
         'docking',
         'underwriting_status',
+        'underwriting_reason',
         'approved_loan_amount',
         'disbursal_status',
+        'disbursal_reason',
         'disbursal_date',
         'carry_forward_date',
         'channel',
@@ -256,6 +263,10 @@ class Customer extends Model
             }
         });
 
+        static::updating(function (Customer $customer): void {
+            self::dropReasonsOfOldStatuses($customer);
+        });
+
         static::updated(function (Customer $customer) {
 
             if (! $customer->wasChanged('journey_status')) {
@@ -271,6 +282,24 @@ class Customer extends Model
 
             self::recordJourneyAuditForStageChange($customer);
         });
+    }
+
+    /**
+     * A status changed without its reason (import, edit request, stage move)
+     * must not keep the reason of the previous status.
+     */
+    private static function dropReasonsOfOldStatuses(Customer $customer): void
+    {
+        foreach (['eligibility_status', 'documentation_status', 'underwriting_status', 'disbursal_status'] as $field) {
+            $column = CustomerStatusCatalog::reasonColumn($field);
+
+            if ($customer->isDirty($field)
+                && filled($customer->{$column})
+                && ! $customer->isDirty($column)
+                && ! array_key_exists($customer->{$column}, CustomerStatusCatalog::current()->reasonOptions($field, $customer->{$field}))) {
+                $customer->{$column} = null;
+            }
+        }
     }
 
     /**

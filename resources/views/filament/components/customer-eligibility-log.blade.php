@@ -2,6 +2,7 @@
     use App\Services\CustomerEligibilityService;
 
     /** @var string|null $status */
+    /** @var string|null $reason */
     /** @var \App\Models\CustomerEligibilityRequest|null $pendingRequest */
     /** @var \Illuminate\Support\Collection<int, \App\Models\CustomerEligibilityLog> $logs */
 @endphp
@@ -12,6 +13,9 @@
         <x-filament::badge :color="CustomerEligibilityService::statusColor($status)">
             {{ CustomerEligibilityService::statusLabel($status) }}
         </x-filament::badge>
+        @if ($reason)
+            <span class="text-gray-700 dark:text-gray-200">{{ $reason }}</span>
+        @endif
     </div>
 
     @if ($pendingRequest)
@@ -58,6 +62,12 @@
                             </span>
                         @endif
                     </div>
+
+                    @if ($log->reason)
+                        <p class="mt-1 text-gray-700 dark:text-gray-200">
+                            <span class="text-gray-500 dark:text-gray-400">Reason:</span> {{ $log->reason }}
+                        </p>
+                    @endif
 
                     @if ($log->remarks)
                         <p class="mt-1 whitespace-pre-line text-gray-700 dark:text-gray-200">{{ $log->remarks }}</p>

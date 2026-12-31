@@ -197,7 +197,7 @@ class CustomerJourneyStageMoveTest extends TestCase
         }
 
         try {
-            CustomerJourneyService::sanction($customer, ['disbursal_status' => 'carry_forward', 'sanctioned_remarks' => 'Next month.']);
+            CustomerJourneyService::sanction($customer, ['disbursal_status' => 'carry_forward', 'disbursal_reason' => 'Agreement Pending', 'sanctioned_remarks' => 'Next month.']);
             $this->fail('A carry forward needs its date.');
         } catch (ValidationException $exception) {
             $this->assertSame(['carry_forward_date'], array_keys($exception->errors()));
@@ -217,6 +217,7 @@ class CustomerJourneyStageMoveTest extends TestCase
     {
         $customer = CustomerJourneyService::sanction($this->approvedCustomer(), [
             'disbursal_status' => 'on_hold',
+            'disbursal_reason' => 'Customer Request',
             'sanctioned_remarks' => 'Customer travelling.',
         ]);
 

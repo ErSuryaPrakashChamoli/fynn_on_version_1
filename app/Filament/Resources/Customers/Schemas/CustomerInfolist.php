@@ -9,6 +9,7 @@ use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Services\CustomerEligibilityService;
 use App\Services\Journey\CustomerJourneyAccessService;
+use App\Support\CustomerStatusCatalog;
 use Carbon\Carbon;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -235,6 +236,8 @@ class CustomerInfolist
                                 TextEntry::make('documentation_status')
                                     ->badge(),
 
+                                self::reasonEntry('documentation_status'),
+
                                 TextEntry::make('pending_documents'),
 
                                 TextEntry::make('sfl_remarks')
@@ -260,6 +263,8 @@ class CustomerInfolist
 
                                 TextEntry::make('underwriting_status')
                                     ->badge(),
+
+                                self::reasonEntry('underwriting_status'),
 
                                 TextEntry::make('underwriting_remarks')
                                     ->columnSpan(2),
@@ -315,6 +320,9 @@ class CustomerInfolist
                                         'on_hold' => 'On Hold',
                                         default => '-',
                                     }),
+
+                                self::reasonEntry('disbursal_status'),
+
                                 TextEntry::make('disbursal_date')
                                     ->label('Disbursal Date')
                                     ->date('d F Y'),
@@ -570,5 +578,16 @@ class CustomerInfolist
         }
 
         return e((string) $value);
+    }
+
+    /** The "why" chosen with a journey status; hidden while there is none. */
+    private static function reasonEntry(string $field): TextEntry
+    {
+        $column = CustomerStatusCatalog::reasonColumn($field);
+
+        return TextEntry::make($column)
+            ->label(CustomerStatusCatalog::FIELDS[$field]['label'].' Reason')
+            ->formatStateUsing(fn (string $state, Customer $record): ?string => CustomerStatusCatalog::current()->reasonLabel($field, $record->getAttribute($field), $state))
+            ->visible(fn (Customer $record): bool => filled($record->getAttribute($column)));
     }
 }

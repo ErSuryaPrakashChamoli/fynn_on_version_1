@@ -210,7 +210,7 @@ class CustomerJourneySeeder extends Seeder
             $customer = $this->baseCustomer($owner, $stageEnteredAt, $direct);
             $pending = $this->world->chance(0.25) && DB::getDriverName() === 'mysql';
             $customer['eligibility_status'] = $pending ? 'consent_pending' : 'not_eligible';
-            $customer['eligibility_reason'] = $pending ? null : $this->world->weighted(['cibil_score' => 32, 'defaulter_bounces' => 28, 'company_not_listed' => 14, 'low_salary' => 14, 'location_issue' => 6, 'no_residence_proof' => 6]);
+            $customer['eligibility_reason'] = $pending ? 'Customer Will Confirm Later' : $this->world->weighted(['cibil_score' => 32, 'defaulter_bounces' => 28, 'company_not_listed' => 14, 'low_salary' => 14, 'location_issue' => 6, 'no_residence_proof' => 6]);
             $customer['journey_status'] = 'not_started';
             $customer['lan_no'] = null;
             $this->record($customer, []);
@@ -231,6 +231,7 @@ class CustomerJourneySeeder extends Seeder
             $customer['pending_document'] = $customer['documentation_status'] === 'pending'
                 ? json_encode(array_values(array_unique([$this->world->pick(['bank_statement', 'payslip', 'form_26as']), $this->world->pick(['current_address_proof', 'electricity_bill', 'photo'])])))
                 : null;
+            $customer['documentation_reason'] = $customer['documentation_status'] === 'pending' ? 'Customer Yet to Share' : 'All Documents Received';
             $customer['sfl_remarks'] = $this->world->pick(['Login done, awaiting documents.', 'Customer to share 3 months payslips.', 'Documents collected over WhatsApp.', 'KYC verified, bank statement pending.']);
         } else {
             $transitions[] = ['Sfl Stage', 'Moved to Underwriting', $underwritingAt, $mover, 'document_verification', 'underwriting'];
@@ -247,6 +248,7 @@ class CustomerJourneySeeder extends Seeder
 
         if ($stage === 'carry_forward') {
             $customer['disbursal_status'] = 'carry_forward';
+            $customer['disbursal_reason'] = 'Customer Asked for Later Date';
             $customer['carry_forward_date'] = $this->world->monthStart()->addMonthNoOverflow()->addDays(mt_rand(1, 8))->toDateString();
             $customer['sanctioned_remarks'] = 'Customer asked to disburse next month.';
         }
@@ -255,6 +257,7 @@ class CustomerJourneySeeder extends Seeder
             $droppedAt = $this->world->timeOn($stageEnteredAt->copy()->addDays(mt_rand(1, 3))->min($this->world->today));
             $customer['journey_status'] = 'dropped';
             $customer['disbursal_status'] = 'dropped';
+            $customer['disbursal_reason'] = $this->world->pick(['Took Loan Elsewhere', 'Loan No Longer Needed', 'Rate or Charges Not Acceptable']);
             $customer['disbursal_finalized'] = true;
             $customer['sanctioned_remarks'] = $this->world->pick(['Customer took the loan from another lender.', 'Customer no longer needs the loan.', 'ROI not acceptable to the customer.']);
             $transitions[] = ['Approved Stage', 'Moved to Dropped', $droppedAt, $manager, 'bank_processing', 'dropped'];
@@ -263,6 +266,7 @@ class CustomerJourneySeeder extends Seeder
 
         if ($stage === 'not_approved') {
             $customer['underwriting_status'] = 'rejected';
+            $customer['underwriting_reason'] = $this->world->pick(['Low CIBIL Score', 'Defaulter / Bounces', 'Low Salary']);
             $customer['journey_not_approved_reason'] = $this->world->pick(['cibil_score', 'defaulter_bounces', 'low_salary', 'no_residence_proof', 'location_issue']);
             $customer['not_approved_remarks'] = $this->world->pick(['Rejected by credit on bureau.', 'Bounces in last 6 months.', 'Income below bank norms.']);
             $transitions[] = ['Underwriting Stage', 'Moved to Not approved', $stageEnteredAt, $mover, 'approval', 'not_approved'];

@@ -19,6 +19,7 @@ use App\Services\Cibil\UnconfiguredCibilClient;
 use App\Services\DailyCommitmentGate;
 use App\Services\Journey\CustomerJourneyAccessService;
 use App\Services\MonthlyTargetGate;
+use App\Support\CustomerStatusCatalog;
 use App\Support\Demo\DemoContext;
 use App\Support\FollowUpCalendarCache;
 use App\Support\LeadStatusCatalog;
@@ -70,6 +71,9 @@ class AppServiceProvider extends ServiceProvider
 
         /* The Admin-managed lead statuses, read once per request. */
         $this->app->scoped(LeadStatusCatalog::class);
+
+        /* The Admin-managed reasons behind each customer status. */
+        $this->app->scoped(CustomerStatusCatalog::class);
 
         /*
          * The credit bureau behind the CIBIL module (config/cibil.php). The

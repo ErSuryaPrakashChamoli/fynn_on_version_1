@@ -93,7 +93,7 @@ class CustomerEligibilityWorkflowTest extends TestCase
         Livewire::test(ViewCustomer::class, ['record' => $customer->id])
             ->callAction(
                 TestAction::make('changeEligibility')->schemaComponent('customerEligibility'),
-                ['eligibility_status' => 'eligible', 'remarks' => 'Customer gave consent on call.'],
+                ['eligibility_status' => 'eligible', 'eligibility_reason' => 'Good CIBIL Score', 'remarks' => 'Customer gave consent on call.'],
             )
             ->assertHasNoActionErrors();
 
@@ -148,7 +148,7 @@ class CustomerEligibilityWorkflowTest extends TestCase
         Livewire::test(EditCustomer::class, ['record' => $customer->id])
             ->callAction(
                 TestAction::make('changeEligibility')->schemaComponent('customerEligibility'),
-                ['eligibility_status' => 'eligible'],
+                ['eligibility_status' => 'eligible', 'eligibility_reason' => 'Good CIBIL Score'],
             )
             ->assertHasNoActionErrors()
             ->assertSchemaStateSet([
@@ -163,7 +163,7 @@ class CustomerEligibilityWorkflowTest extends TestCase
     {
         $customer = $this->customer(self::consentPending());
 
-        app(CustomerEligibilityService::class)->changeStatus($this->callerUser, $customer, 'eligible');
+        app(CustomerEligibilityService::class)->changeStatus($this->callerUser, $customer, 'eligible', 'Good CIBIL Score');
 
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $this->managerUser->id]);
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $this->adminUser->id]);
@@ -177,7 +177,7 @@ class CustomerEligibilityWorkflowTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
 
-        app(CustomerEligibilityService::class)->changeStatus($this->outsiderUser, $customer, 'eligible');
+        app(CustomerEligibilityService::class)->changeStatus($this->outsiderUser, $customer, 'eligible', 'Good CIBIL Score');
     }
 
     /*
@@ -231,7 +231,7 @@ class CustomerEligibilityWorkflowTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
 
-        app(CustomerEligibilityService::class)->changeStatus($this->callerUser, $customer, 'eligible');
+        app(CustomerEligibilityService::class)->changeStatus($this->callerUser, $customer, 'eligible', 'Good CIBIL Score');
     }
 
     public function test_caller_raises_a_request_and_admin_is_notified(): void
@@ -583,7 +583,7 @@ class CustomerEligibilityWorkflowTest extends TestCase
 
         // Somebody else makes the file eligible while that page is open; the
         // next request to the page resolves the record fresh, as Livewire does.
-        app(CustomerEligibilityService::class)->changeStatus($this->adminUser, $customer->fresh(), 'eligible');
+        app(CustomerEligibilityService::class)->changeStatus($this->adminUser, $customer->fresh(), 'eligible', 'Good CIBIL Score');
         $page->getRecord()->refresh();
 
         $mutate = new \ReflectionMethod($page, 'mutateFormDataBeforeSave');

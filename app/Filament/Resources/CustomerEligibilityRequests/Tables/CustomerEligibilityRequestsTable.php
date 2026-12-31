@@ -4,6 +4,7 @@ namespace App\Filament\Resources\CustomerEligibilityRequests\Tables;
 
 use App\Enums\EligibilityRequestStatus;
 use App\Filament\Resources\Customers\CustomerResource;
+use App\Filament\Resources\Customers\Schemas\CustomerEligibilitySection;
 use App\Models\CustomerEligibilityRequest;
 use App\Models\User;
 use App\Services\CustomerEligibilityService;
@@ -99,6 +100,8 @@ class CustomerEligibilityRequestsTable
             ->modalHeading('Approve eligibility request')
             ->modalDescription('The file becomes Eligible, moves to SFL, and its eligibility is locked.')
             ->schema([
+                CustomerEligibilitySection::approvalReason(),
+
                 Textarea::make('review_note')
                     ->label('Note (optional)')
                     ->rows(2)
@@ -107,7 +110,7 @@ class CustomerEligibilityRequestsTable
             ->visible(fn (CustomerEligibilityRequest $record): bool => CustomerEligibilityService::isReviewer(Filament::auth()->user())
                 && $record->isPending())
             ->action(fn (CustomerEligibilityRequest $record, array $data) => self::review(
-                fn (User $user) => app(CustomerEligibilityService::class)->approve($user, $record, $data['review_note'] ?? null),
+                fn (User $user) => app(CustomerEligibilityService::class)->approve($user, $record, $data['review_note'] ?? null, $data['eligibility_reason'] ?? null),
                 'Request approved — file is now Eligible',
             ));
     }

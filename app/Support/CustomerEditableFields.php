@@ -49,7 +49,7 @@ final class CustomerEditableFields
                     'residence_location' => ['label' => 'Residence Location', 'type' => self::TYPE_SELECT],
                     'salary' => ['label' => 'Salary', 'type' => self::TYPE_NUMBER],
                     'current_location' => ['label' => 'Current Location', 'type' => self::TYPE_SELECT],
-                    'eligibility_reason' => ['label' => 'Not Eligible Reason', 'type' => self::TYPE_TEXTAREA],
+                    'eligibility_reason' => ['label' => 'Eligibility Reason', 'type' => self::TYPE_SELECT],
                 ],
             ],
             'journey_configuration' => [
@@ -69,6 +69,7 @@ final class CustomerEditableFields
                     'lan_no' => ['label' => 'Loan Account Number', 'type' => self::TYPE_TEXT],
                     'eligible_loan_amount' => ['label' => 'Eligible Loan Amount', 'type' => self::TYPE_NUMBER],
                     'documentation_status' => ['label' => 'Documentation Status', 'type' => self::TYPE_SELECT],
+                    'documentation_reason' => ['label' => 'Documentation Status Reason', 'type' => self::TYPE_SELECT],
                     'sfl_remarks' => ['label' => 'SFL Remarks', 'type' => self::TYPE_TEXTAREA],
                 ],
             ],
@@ -76,6 +77,7 @@ final class CustomerEditableFields
                 'label' => 'Step 2: Underwriting Analysis',
                 'fields' => [
                     'underwriting_status' => ['label' => 'Underwriting Status Decision', 'type' => self::TYPE_SELECT],
+                    'underwriting_reason' => ['label' => 'Underwriting Status Reason', 'type' => self::TYPE_SELECT],
                     'approval_date' => ['label' => 'Approval Date', 'type' => self::TYPE_DATE],
                     'underwriting_remarks' => ['label' => 'Underwriting Remarks', 'type' => self::TYPE_TEXTAREA],
                 ],
@@ -93,6 +95,7 @@ final class CustomerEditableFields
                 'label' => 'Step 4: Disbursal Payouts & Close',
                 'fields' => [
                     'disbursal_status' => ['label' => 'Disbursal Status', 'type' => self::TYPE_SELECT],
+                    'disbursal_reason' => ['label' => 'Disbursal Status Reason', 'type' => self::TYPE_SELECT],
                     'disbursal_date' => ['label' => 'Disbursal Date', 'type' => self::TYPE_DATE],
                     'channel' => ['label' => 'Channel Name', 'type' => self::TYPE_SELECT],
                     'sanctioned_loan_amount' => ['label' => 'Final Net Disbursed Loan Amount', 'type' => self::TYPE_NUMBER],
@@ -202,13 +205,11 @@ final class CustomerEditableFields
                 'fast_credit' => 'Fast Credit',
                 'kms_finbud' => 'KMS Finbud',
             ],
-            'journey_not_approved_reason' => [
-                'cibil_score' => 'CIBIL Score Issue',
-                'defaulter_bounces' => 'Defaulter / Technical Bounces',
-                'no_residence_proof' => 'No Residence Proof Found',
-                'low_salary' => 'Low Salary Cap',
-                'location_issue' => 'Location Blacklisted',
-            ],
+            'eligibility_reason' => CustomerStatusCatalog::current()->allReasonOptions('eligibility_status'),
+            'documentation_reason' => CustomerStatusCatalog::current()->allReasonOptions('documentation_status'),
+            'underwriting_reason' => CustomerStatusCatalog::current()->allReasonOptions('underwriting_status'),
+            'disbursal_reason' => CustomerStatusCatalog::current()->allReasonOptions('disbursal_status'),
+            'journey_not_approved_reason' => CustomerStatusCatalog::current()->allReasonOptions('journey_status'),
             default => [],
         };
     }
